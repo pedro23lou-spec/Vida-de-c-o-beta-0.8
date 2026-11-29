@@ -599,6 +599,7 @@ export function stepPetSimulation(
   if (pet.state === 'WORKING') {
     pet.vx = 0;
     pet.vy = 0;
+    pet.secondsWithoutAttention = 0;
     // Gentle drain during multi-hour real shifts so 2h/4h/8h shifts don't zero needs while online
     pet.hunger = Math.max(12, pet.hunger - 0.002 * stainlessFactor * dt);
     pet.energy = Math.max(12, pet.energy - 0.0018 * dt);
@@ -625,6 +626,7 @@ export function stepPetSimulation(
       pet.x = WORK_GATE.approachX;
       pet.y = WORK_GATE.approachY;
       pet.state = 'WANDERING';
+      pet.secondsWithoutAttention = 0;
       pet.activeWorkReward = 0;
       pet.activeWorkLabel = null;
       pet.activeWorkXp = undefined;

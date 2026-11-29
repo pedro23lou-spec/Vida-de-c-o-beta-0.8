@@ -24,24 +24,41 @@ export const AchievementsModal: React.FC<AchievementsModalProps> = ({
   achievements,
 }) => {
   const readyAtRef = useRef(0);
+  const wasOpenRef = useRef(false);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
 
   useEffect(() => {
-    if (!isOpen) return;
-    readyAtRef.current = Date.now() + 1000;
+    if (!isOpen) {
+      wasOpenRef.current = false;
+      return;
+    }
+    if (!wasOpenRef.current) {
+      wasOpenRef.current = true;
+      readyAtRef.current = Date.now() + 850;
+    }
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && Date.now() >= readyAtRef.current) onClose();
+      if (e.key === 'Escape' && Date.now() >= readyAtRef.current) {
+        onCloseRef.current();
+      }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [isOpen, onClose]);
+  }, [isOpen]);
 
   if (!isOpen) return null;
 
   const unlockedCount = ACHIEVEMENT_CATALOG.filter((a) => Boolean(achievements[a.id])).length;
 
-  const handleSafeClose = () => {
+  const handleBackdropClose = () => {
     if (Date.now() < readyAtRef.current) return;
-    onClose();
+    onCloseRef.current();
+  };
+
+  const handleCloseButton = (e: React.MouseEvent<HTMLButtonElement>) => {
+    e.stopPropagation();
+    if (Date.now() < readyAtRef.current) return;
+    onCloseRef.current();
   };
 
   return (
@@ -51,7 +68,7 @@ export const AchievementsModal: React.FC<AchievementsModalProps> = ({
       aria-modal="true"
       aria-label="Conquistas"
       onClick={(e) => {
-        if (e.target === e.currentTarget) handleSafeClose();
+        if (e.target === e.currentTarget) handleBackdropClose();
       }}
     >
       <div className="w-full max-w-2xl max-h-[88dvh] bg-[#FAF7F2] border border-[#DFD5C5] rounded-3xl shadow-2xl flex flex-col overflow-hidden">
@@ -72,7 +89,7 @@ export const AchievementsModal: React.FC<AchievementsModalProps> = ({
 
           <button
             type="button"
-            onClick={handleSafeClose}
+            onClick={handleCloseButton}
             aria-label="Fechar conquistas"
             className="p-2 rounded-xl text-[#6C6054] hover:text-[#2B2520] hover:bg-[#E5DDD0]/60 cursor-pointer"
           >
@@ -91,7 +108,7 @@ export const AchievementsModal: React.FC<AchievementsModalProps> = ({
                   className={`rounded-2xl p-3.5 border flex flex-col justify-between gap-2.5 ${
                     isUnlocked
                       ? 'bg-emerald-50/75 border-emerald-300'
-                      : 'bg-white border-[#E5DDD0] opacity-85'
+                      : 'bg-white border-[#E5DDD0]'
                   }`}
                 >
                   <div className="flex items-start justify-between gap-2">
@@ -124,14 +141,27 @@ export const AchievementsModal: React.FC<AchievementsModalProps> = ({
 
                   <p className="text-xs text-[#4A4036] leading-snug">{ach.description}</p>
 
-                  <div className="pt-2 border-t border-[#E5DDD0]/70 flex items-center justify-between text-[11px] text-[#6C6054] tabular-nums">
-                    <span className="font-semibold text-amber-800">
-                      {ach.rewardCoins > 0 ? `+${ach.rewardCoins}🪙 · ` : ''}+{ach.rewardHappiness} Felicidade
-                    </span>
+                  <div className="pt-2 border-t border-[#E5DDD0]/70 flex items-center justify-between gap-2 text-[11px] text-[#6C6054] tabular-nums">
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      {ach.rewardCoins > 0 && (
+                        <span
+                          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-lg font-bold ${
+                            isUnlocked
+                              ? 'bg-amber-200/80 text-amber-950'
+                              : 'bg-amber-100 text-amber-900 border border-amber-300/70'
+                          }`}
+                        >
+                          +{ach.rewardCoins} 🪙
+                        </span>
+                      )}
+                      <span className="font-semibold text-[#5C5044]">
+                        +{ach.rewardHappiness} Felicidade
+                      </span>
+                    </div>
                     {unlockedAt ? (
-                      <span>{formatDateTime(unlockedAt)}</span>
+                      <span className="shrink-0">{formatDateTime(unlockedAt)}</span>
                     ) : (
-                      <span>Continue explorando</span>
+                      <span className="shrink-0">Recompensa ao concluir</span>
                     )}
                   </div>
                 </div>

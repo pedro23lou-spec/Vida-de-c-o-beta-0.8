@@ -3416,18 +3416,24 @@ export default function App() {
 
       const elapsedMs = Math.max(0, now - prevSeenMs);
       const elapsedSec = elapsedMs / 1000;
-      const elapsedHours = elapsedMs / (1000 * 60 * 60);
       const pet = petRef.current;
       const gm = getGenderMeta(pet.gender);
       const summaryLines: string[] = [];
 
+      const wasWorkingOnSync =
+        pet.state === 'WORKING' ||
+        (pet.state === 'WALKING_TO_OBJECT' && pet.activeWorkReward > 0);
+      const scheduledWorkEndMs = pet.workEndTime;
+
       // 1. Auto-finish offline work
-      if (pet.state === 'WORKING') {
+      if (wasWorkingOnSync) {
+        pet.secondsWithoutAttention = 0;
         if (pet.workEndTime && now >= pet.workEndTime) {
           const reward = pet.activeWorkReward > 0 ? pet.activeWorkReward : 65;
           const gigTitle = pet.activeWorkLabel || 'Turno na cidade';
           const xpEarned = pet.activeWorkXp ?? 40;
           pet.state = 'WANDERING';
+          pet.path = [];
           pet.x = WORK_GATE.approachX;
           pet.y = WORK_GATE.approachY;
           pet.stateTimer = 2.2;
@@ -3439,6 +3445,7 @@ export default function App() {
           pet.workStartTime = undefined;
           pet.workDurationMs = undefined;
           pet.workEndTime = undefined;
+          lastDirectPetContactAtRef.current = now;
 
           setCoins((c) => {
             const next = c + reward;
@@ -3470,7 +3477,27 @@ export default function App() {
               : `Terminou "${gigTitle}" e ganhou +${reward} moedas.`
           );
         } else if (pet.workEndTime && pet.workEndTime > now) {
+          pet.state = 'WORKING';
+          pet.path = [];
+          pet.x = WORK_GATE.x;
+          pet.y = WORK_GATE.y;
           pet.stateTimer = Math.max(1, (pet.workEndTime - now) / 1000);
+          lastDirectPetContactAtRef.current = now;
+        }
+      }
+
+      let workElapsedMs = 0;
+      let nonWorkElapsedMs = elapsedMs;
+      if (wasWorkingOnSync) {
+        if (pet.state === 'WORKING') {
+          workElapsedMs = elapsedMs;
+          nonWorkElapsedMs = 0;
+        } else if (scheduledWorkEndMs && Number.isFinite(scheduledWorkEndMs)) {
+          workElapsedMs = Math.max(0, Math.min(now, scheduledWorkEndMs) - prevSeenMs);
+          nonWorkElapsedMs = Math.max(0, now - Math.max(prevSeenMs, scheduledWorkEndMs));
+        } else {
+          workElapsedMs = elapsedMs;
+          nonWorkElapsedMs = 0;
         }
       }
 
@@ -3548,28 +3575,28 @@ export default function App() {
 
       // 4. Proportional needs update with 15% safety floor (Toque Cuidadoso = 0.75x decay)
       if (elapsedSec >= 5) {
-        const workFactor = pet.state === 'WORKING' ? 0.3 : 1;
+        const effectiveNeedHours = (workElapsedMs * 0.3 + nonWorkElapsedMs) / (1000 * 60 * 60);
         const stainlessFactor = pet.unlockedHappinessRewards?.includes('stainless_steel') ? 0.75 : 1;
         const applyFloorDecay = (val: number, drop: number) =>
           val > 15 ? Math.max(15, val - drop) : val;
 
-        pet.hunger = applyFloorDecay(pet.hunger, elapsedHours * 5 * workFactor * stainlessFactor);
+        pet.hunger = applyFloorDecay(pet.hunger, effectiveNeedHours * 5 * stainlessFactor);
         pet.hygiene = applyFloorDecay(
           pet.hygiene ?? 100,
-          elapsedHours * 7 * workFactor * stainlessFactor
+          effectiveNeedHours * 7 * stainlessFactor
         );
         if (pet.state !== 'SLEEPING') {
-          pet.energy = applyFloorDecay(pet.energy, elapsedHours * 3.2 * workFactor);
+          pet.energy = applyFloorDecay(pet.energy, effectiveNeedHours * 3.2);
         }
-        pet.mentalEnergy = applyFloorDecay(pet.mentalEnergy, elapsedHours * 3.5 * workFactor);
+        pet.mentalEnergy = applyFloorDecay(pet.mentalEnergy, effectiveNeedHours * 3.5);
         pet.bathroomUrgency = Math.min(
           88,
-          (pet.bathroomUrgency ?? 12) + elapsedHours * 8 * workFactor
+          (pet.bathroomUrgency ?? 12) + effectiveNeedHours * 8
         );
       }
 
-      // 5. Offline affinity decay (-5/h normal; abaixo de 15% escala conforme necessidades críticas até 0 Ressentido/Hostil)
-      const fullHours = Math.floor(elapsedMs / (1000 * 60 * 60));
+      // 5. Offline affinity decay: NEVER counts hours spent working; only counts full hours outside work
+      const fullHours = Math.floor(nonWorkElapsedMs / (1000 * 60 * 60));
       let actualLoss = 0;
       if (fullHours >= 1) {
         const prevAff = pet.affinity;
@@ -3638,16 +3665,19 @@ export default function App() {
         embarrassedTimer: pet.embarrassedTimer ?? 0,
       });
 
+      const totalHoursAway = Math.max(0, Math.floor(elapsedMs / (1000 * 60 * 60)));
       if (summaryLines.length > 0 || fullHours >= 1) {
         const awaySummary =
           fullHours >= 4
-            ? `${pet.name} passou ${fullHours}h esperando você voltar, descansou e manteve os cuidados no mínimo seguro.`
+            ? `${pet.name} passou ${fullHours}h${wasWorkingOnSync ? ' depois do expediente' : ''} esperando você voltar, descansou e manteve os cuidados no mínimo seguro.`
             : fullHours >= 1
-              ? `${pet.name} sentiu sua falta durante ${fullHours}h fora e ficou te esperando.`
-              : `${pet.name} continuou a rotina enquanto você esteve fora.`;
+              ? `${pet.name} sentiu sua falta durante ${fullHours}h${wasWorkingOnSync ? ' após o trabalho' : ' fora'} e ficou te esperando.`
+              : wasWorkingOnSync
+                ? `${pet.name} se dedicou ao trabalho enquanto você esteve fora.`
+                : `${pet.name} continuou a rotina enquanto você esteve fora.`;
 
         setOfflineNotice({
-          hoursAway: fullHours,
+          hoursAway: totalHoursAway,
           affinityLoss: actualLoss,
           petName: pet.name,
           summary:
@@ -5231,6 +5261,8 @@ export default function App() {
             petCityLocationRef.current = 'home';
             setCityMapPetPos({ x: CITY_HOUSES[0].doorX, y: CITY_HOUSES[0].doorY });
             const wp = petRef.current;
+            wp.secondsWithoutAttention = 0;
+            lastDirectPetContactAtRef.current = Date.now();
             const spawn = getGateExitSpawn();
             wp.x = spawn.x;
             wp.y = spawn.y;

@@ -793,7 +793,7 @@ export const ACHIEVEMENT_CATALOG: AchievementDefinition[] = [
     description: 'Insistiu com o pet depois que ele recusou uma tarefa e tentou convencê-lo.',
     emoji: '😤',
     categoryLabel: 'Convivência',
-    rewardCoins: 0,
+    rewardCoins: 25,
     rewardHappiness: 18,
   },
   {
@@ -802,7 +802,7 @@ export const ACHIEVEMENT_CATALOG: AchievementDefinition[] = [
     description: 'Cutucou ou verificou a Geladeira várias vezes seguidas procurando novidades.',
     emoji: '🧊',
     categoryLabel: 'Objetos da Casa',
-    rewardCoins: 0,
+    rewardCoins: 20,
     rewardHappiness: 14,
   },
   {
@@ -811,7 +811,7 @@ export const ACHIEVEMENT_CATALOG: AchievementDefinition[] = [
     description: 'Insistiu em testar um aparelho quebrado várias vezes seguidas em vez de consertar.',
     emoji: '⚡',
     categoryLabel: 'Objetos da Casa',
-    rewardCoins: 0,
+    rewardCoins: 25,
     rewardHappiness: 16,
   },
   {
@@ -820,7 +820,7 @@ export const ACHIEVEMENT_CATALOG: AchievementDefinition[] = [
     description: 'Acionou os itens do Banheiro repetidas vezes seguidas por pura curiosidade.',
     emoji: '🚿',
     categoryLabel: 'Objetos da Casa',
-    rewardCoins: 0,
+    rewardCoins: 20,
     rewardHappiness: 14,
   },
   {
@@ -829,7 +829,7 @@ export const ACHIEVEMENT_CATALOG: AchievementDefinition[] = [
     description: 'Alcançou o Nível 3 de Música e passou a tocar acordes limpos e afinados!',
     emoji: '🎶',
     categoryLabel: 'Música',
-    rewardCoins: 3,
+    rewardCoins: 60,
     rewardHappiness: 24,
   },
   {
@@ -838,7 +838,7 @@ export const ACHIEVEMENT_CATALOG: AchievementDefinition[] = [
     description: 'Alcançou o Nível 6+ de Música liberando melodias e batidas harmoniosas!',
     emoji: '🎼',
     categoryLabel: 'Música',
-    rewardCoins: 5,
+    rewardCoins: 100,
     rewardHappiness: 38,
   },
   {
@@ -847,7 +847,7 @@ export const ACHIEVEMENT_CATALOG: AchievementDefinition[] = [
     description: 'Concluiu os 5 capítulos de um livro na Estante da casa.',
     emoji: '📚',
     categoryLabel: 'Estante & Estudos',
-    rewardCoins: 0,
+    rewardCoins: 95,
     rewardHappiness: 24,
   },
   {
@@ -856,7 +856,7 @@ export const ACHIEVEMENT_CATALOG: AchievementDefinition[] = [
     description: 'Reformou o piso de 3 cômodos da casa com novos estilos.',
     emoji: '🪵',
     categoryLabel: 'Reformas',
-    rewardCoins: 4,
+    rewardCoins: 80,
     rewardHappiness: 26,
   },
   {
@@ -865,7 +865,7 @@ export const ACHIEVEMENT_CATALOG: AchievementDefinition[] = [
     description: 'Criou uma pintura em parceria com o pet no Cavalete.',
     emoji: '🖌️',
     categoryLabel: 'Arte',
-    rewardCoins: 0,
+    rewardCoins: 45,
     rewardHappiness: 22,
   },
   {
@@ -874,7 +874,7 @@ export const ACHIEVEMENT_CATALOG: AchievementDefinition[] = [
     description: 'Preparou um Peixe Grelhado no Fogão usando um peixe pescado no lago.',
     emoji: '🐟',
     categoryLabel: 'Culinária',
-    rewardCoins: 0,
+    rewardCoins: 55,
     rewardHappiness: 22,
   },
 ];
