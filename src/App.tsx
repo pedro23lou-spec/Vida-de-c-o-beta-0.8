@@ -45,6 +45,8 @@ import {
   createInitialHouseBillState,
   createInitialMailboxState,
   DEFAULT_FRIDGE_INVENTORY,
+  DELIVERY_CATALOG,
+  type DeliveryItemId,
   evaluateHouseBillState,
   evaluateMailboxState,
   FISHING_KIT_PRICE,
@@ -1713,7 +1715,16 @@ export default function App() {
   const lastOverspendApproachAtRef = useRef(0);
   const lastDirtyFourthWallAtRef = useRef(0);
   const lastReactiveApproachAtRef = useRef(0);
+  const lastDeliveryComplaintAtRef = useRef(0);
   const dirtySinceAtRef = useRef<number | null>(null);
+  const recentDeliveryOrdersRef = useRef<
+    Array<{
+      at: number;
+      itemId: DeliveryItemId;
+      itemName: string;
+      price: number;
+    }>
+  >([]);
   const recentPurchasesRef = useRef<
     Array<{
       at: number;
@@ -1762,6 +1773,8 @@ export default function App() {
           | 'ingredient'
           | 'food_excess'
           | 'food_repeat'
+          | 'delivery_excess'
+          | 'delivery_stuffed'
           | 'luxury'
           | 'sequence';
         actionKind?: 'affection' | 'overspending' | 'bath' | 'acknowledge';
@@ -6373,6 +6386,216 @@ export default function App() {
     ]
   );
 
+  const handleOrderDeliveryFromFridge = useCallback(
+    (deliveryId: DeliveryItemId, fridgeId: string) => {
+      const pet = petRef.current;
+      if (pet.state === 'WORKING') {
+        addFloatingNotice(pet.x, pet.y - 28, 'Pet trabalhando agora!', '#D97706');
+        return;
+      }
+
+      const target = furnitureRef.current.find(
+        (f) => f.id === fridgeId && isFridgeFurniture(f.type)
+      );
+      if (!target) return;
+      if (target.isBroken) {
+        addFloatingNotice(target.x, target.y - 28, 'Geladeira quebrada! Conserte antes.', '#DC2626');
+        return;
+      }
+
+      const delivery = DELIVERY_CATALOG[deliveryId];
+      if (!delivery) return;
+
+      const now = Date.now();
+      const recentDeliveries = recentDeliveryOrdersRef.current.filter((d) => now - d.at <= 15 * 60_000);
+
+      if (pet.hunger >= 92) {
+        setFridgeModalId(null);
+        addFloatingNotice(
+          pet.x,
+          pet.y - 32,
+          'Barriga cheia! Não cabe mais delivery!',
+          '#D97706'
+        );
+        if (
+          now - lastDeliveryComplaintAtRef.current >= 22_000 &&
+          pet.state !== 'SLEEPING' &&
+          pet.state !== 'USING_TOILET' &&
+          pet.state !== 'BATHING' &&
+          triggerScreenApproachRef.current
+        ) {
+          lastDeliveryComplaintAtRef.current = now;
+          lastOverspendApproachAtRef.current = now;
+          triggerScreenApproachRef.current('approach_no_knock', 'overspending_fourth_wall', {
+            itemName: delivery.name,
+            spentAmount: delivery.price,
+            purchaseCount: Math.max(1, recentDeliveries.length),
+            disagreedCategory: 'delivery_stuffed',
+            actionKind: 'overspending',
+          });
+        } else {
+          const lineRes = buildScreenApproachEventLine(pet, {
+            mode: 'approach_no_knock',
+            reason: 'overspending_fourth_wall',
+            adultMode: adultModeRef.current,
+            lastLineId: lastApproachLineIdRef.current,
+            recentLineIds: recentApproachLineIdsRef.current,
+            lastTone: lastApproachToneRef.current,
+            timeOfDay: timeOfDayRef.current,
+            weather: weatherRef.current,
+            itemName: delivery.name,
+            spentAmount: delivery.price,
+            purchaseCount: Math.max(1, recentDeliveries.length),
+            disagreedCategory: 'delivery_stuffed',
+          });
+          lastApproachLineIdRef.current = lineRes.id;
+          recentApproachLineIdsRef.current = [
+            lineRes.id,
+            ...recentApproachLineIdsRef.current.filter((id) => id !== lineRes.id),
+          ].slice(0, 6);
+          lastApproachToneRef.current = lineRes.tone;
+          pet.bubbleText = lineRes.text;
+          pet.bubbleKind = 'speech';
+          pet.bubbleTimer = 5.2;
+          lastSpokenBubbleRef.current = lineRes.text;
+          triggerHudBubble(lineRes.text, 'speech');
+        }
+        return;
+      }
+
+      if (coinsRef.current < delivery.price) {
+        addFloatingNotice(
+          target.x,
+          target.y - 28,
+          `Precisa de ${delivery.price} moedas para o delivery!`,
+          '#DC2626'
+        );
+        return;
+      }
+
+      setCoins((c) => {
+        const next = Math.max(0, c - delivery.price);
+        coinsRef.current = next;
+        return next;
+      });
+
+      recentDeliveries.push({
+        at: now,
+        itemId: deliveryId,
+        itemName: delivery.name,
+        price: delivery.price,
+      });
+      recentDeliveryOrdersRef.current = recentDeliveries.slice(-12);
+
+      const hungerBefore = pet.hunger;
+      fridgeInspectCountRef.current = 0;
+      lastDirectPetContactAtRef.current = now;
+
+      pet.secondsWithoutAttention = 0;
+      pet.hunger = Math.min(100, pet.hunger + delivery.hungerGain);
+      pet.health = Math.max(10, Math.min(100, pet.health + delivery.healthGain));
+      pet.energy = Math.min(100, pet.energy + delivery.energyGain);
+      pet.mentalEnergy = Math.min(100, pet.mentalEnergy + delivery.mentalGain);
+      pet.bathroomUrgency = Math.min(100, (pet.bathroomUrgency ?? 0) + delivery.bathroomUrgencyDelta);
+      const affGain = applyAffinityGain(pet, delivery.affinityGain);
+      if (pet.grumpyTimer > 0) pet.grumpyTimer = Math.max(0, pet.grumpyTimer - 6);
+      pet.happyEyesTimer = Math.max(pet.happyEyesTimer, 1.2);
+      pet.pendingDiaryEntry = true;
+      pushPetMemory(pet, `Pedi ${delivery.name} por delivery na geladeira (-${delivery.price} moedas).`);
+      soundFx.playEat();
+      incrementDirtyDishes(1);
+      const fridgeBroke = recordFurnitureUsage(fridgeId);
+      const diningTable = furnitureRef.current.find(
+        (f) => f.type === 'dining_table' && !f.isBroken
+      );
+      if (diningTable) {
+        recordFurnitureUsage(diningTable.id, { suppressRepairModal: fridgeBroke });
+      }
+      setFridgeModalId(null);
+
+      addFloatingNotice(
+        pet.x,
+        pet.y - 34,
+        `🛵 ${delivery.name} (-${delivery.price}🪙) · +${delivery.hungerGain} Fome · +${affGain} Afinidade`,
+        '#EA580C'
+      );
+
+      const isStuffed = hungerBefore >= 72 || pet.hunger >= 88;
+      const isExcessDelivery = recentDeliveries.length >= 2;
+
+      if (isStuffed || isExcessDelivery) {
+        const complaintCategory = isStuffed ? 'delivery_stuffed' : 'delivery_excess';
+        if (
+          now - lastDeliveryComplaintAtRef.current >= 22_000 &&
+          pet.state !== 'SLEEPING' &&
+          pet.state !== 'USING_TOILET' &&
+          pet.state !== 'BATHING' &&
+          triggerScreenApproachRef.current
+        ) {
+          lastDeliveryComplaintAtRef.current = now;
+          lastOverspendApproachAtRef.current = now;
+          triggerScreenApproachRef.current('approach_no_knock', 'overspending_fourth_wall', {
+            itemName: delivery.name,
+            spentAmount: delivery.price,
+            purchaseCount: recentDeliveries.length,
+            disagreedCategory: complaintCategory,
+            actionKind: 'overspending',
+          });
+        } else {
+          const lineRes = buildScreenApproachEventLine(pet, {
+            mode: 'approach_no_knock',
+            reason: 'overspending_fourth_wall',
+            adultMode: adultModeRef.current,
+            lastLineId: lastApproachLineIdRef.current,
+            recentLineIds: recentApproachLineIdsRef.current,
+            lastTone: lastApproachToneRef.current,
+            timeOfDay: timeOfDayRef.current,
+            weather: weatherRef.current,
+            itemName: delivery.name,
+            spentAmount: delivery.price,
+            purchaseCount: recentDeliveries.length,
+            disagreedCategory: complaintCategory,
+          });
+          lastApproachLineIdRef.current = lineRes.id;
+          recentApproachLineIdsRef.current = [
+            lineRes.id,
+            ...recentApproachLineIdsRef.current.filter((id) => id !== lineRes.id),
+          ].slice(0, 6);
+          lastApproachToneRef.current = lineRes.tone;
+          pet.bubbleText = lineRes.text;
+          pet.bubbleKind = 'speech';
+          pet.bubbleTimer = 5.2;
+          lastSpokenBubbleRef.current = lineRes.text;
+          triggerHudBubble(lineRes.text, 'speech');
+        }
+      } else {
+        pet.bubbleText = `${delivery.emoji} ${delivery.name} chegou na hora! (+${delivery.hungerGain} fome)`;
+        pet.bubbleKind = 'speech';
+        pet.bubbleTimer = 3.6;
+        lastSpokenBubbleRef.current = pet.bubbleText;
+      }
+
+      setHudStats((prev) => ({
+        ...prev,
+        hunger: pet.hunger,
+        health: pet.health,
+        energy: pet.energy,
+        mentalEnergy: pet.mentalEnergy,
+        affinity: pet.affinity,
+        bathroomUrgency: pet.bathroomUrgency ?? 0,
+      }));
+      persistPetSnapshot(pet);
+    },
+    [
+      addFloatingNotice,
+      applyAffinityGain,
+      incrementDirtyDishes,
+      persistPetSnapshot,
+      recordFurnitureUsage,
+      triggerHudBubble,
+    ]
+  );
+
   const handleCallTechnician = useCallback(
     (furnitureId: string) => {
       const target = furnitureRef.current.find((f) => f.id === furnitureId);
@@ -6900,6 +7123,8 @@ export default function App() {
           | 'ingredient'
           | 'food_excess'
           | 'food_repeat'
+          | 'delivery_excess'
+          | 'delivery_stuffed'
           | 'luxury'
           | 'sequence';
         actionKind?: 'affection' | 'overspending' | 'bath' | 'acknowledge';
@@ -14641,6 +14866,7 @@ export default function App() {
         hunger={hudStats.hunger}
         onClose={() => setFridgeModalId(null)}
         onServeFood={handleServeFoodFromFridge}
+        onOrderDelivery={handleOrderDeliveryFromFridge}
         onOpenStove={() => {
           setFridgeModalId(null);
           const stove = furnitureRef.current.find((f) => isStoveFurniture(f.type));
@@ -15040,18 +15266,11 @@ export default function App() {
         equippedAccessory={equippedAccessory}
         onPlaceFurniture={handlePlaceFurnitureFromInventory}
         onApplyFloorVoucher={handleApplyFloorVoucher}
-        onServeFood={(foodId) => {
+        onOpenFridgeFromInventory={() => {
           const f = furnitureRef.current.find((x) => isFridgeFurniture(x.type));
           if (f) {
             setInventoryOpen(false);
-            enqueueActionRef.current({
-              kind: 'serve_food',
-              label: 'Servir Comida',
-              emoji: FOOD_CATALOG[foodId]?.emoji ?? '🍽️',
-              targetPoint: getApproachPoint(f, houseTierRef.current),
-              furnitureId: f.id,
-              foodId,
-            });
+            handleOpenFridge(f.id);
           }
         }}
         onOpenStoveFromInventory={() => {

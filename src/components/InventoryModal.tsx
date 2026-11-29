@@ -20,7 +20,6 @@ import type {
   AccessoryStyle,
   BookProgressEntry,
   FloorVoucherItem,
-  FoodItemId,
   FridgeInventory,
   FurnitureType,
   HouseFloorMap,
@@ -70,7 +69,7 @@ interface InventoryModalProps {
   equippedAccessory: AccessoryStyle;
   onPlaceFurniture: (type: FurnitureType) => void;
   onApplyFloorVoucher: (voucherId: string, roomId: HouseRoomId) => void;
-  onServeFood: (foodId: FoodItemId) => void;
+  onOpenFridgeFromInventory: () => void;
   onOpenStoveFromInventory: () => void;
   onSelectSeed: (seed: SeedType) => void;
   onOpenBookshelfFromInventory: () => void;
@@ -142,7 +141,7 @@ export const InventoryModal: React.FC<InventoryModalProps> = ({
   equippedAccessory,
   onPlaceFurniture,
   onApplyFloorVoucher,
-  onServeFood,
+  onOpenFridgeFromInventory,
   onOpenStoveFromInventory,
   onSelectSeed,
   onOpenBookshelfFromInventory,
@@ -530,9 +529,27 @@ export const InventoryModal: React.FC<InventoryModalProps> = ({
           {/* SUBMENU: ALIMENTOS */}
           {activeCategory === 'alimentos' && (
             <div className="space-y-4">
+              <div className="bg-[#F3ECE1] border border-[#E5DDD0] rounded-2xl p-3.5 flex flex-wrap items-center justify-between gap-2.5 text-xs text-[#4A4036]">
+                <p className="leading-snug flex-1 min-w-[200px]">
+                  Consulte seu estoque abaixo. Para servir refeições ou pedir <strong>Delivery</strong>,{' '}
+                  {petName} precisa ir até a <strong>Geladeira da casa</strong>.
+                </p>
+                <button
+                  type="button"
+                  disabled={!hasFridgeInHouse}
+                  onClick={() => {
+                    onClose();
+                    onOpenFridgeFromInventory();
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 disabled:opacity-45 disabled:cursor-not-allowed text-white text-xs font-bold cursor-pointer shrink-0"
+                >
+                  <span>🧊 {hasFridgeInHouse ? 'Ir à Geladeira' : 'Requer Geladeira'}</span>
+                </button>
+              </div>
+
               {ownedFoodItems.length === 0 && ownedIngredients.length === 0 ? (
                 <EmptyCategoryCard
-                  message={`Sua geladeira e despensa estão vazias (${getTotalFridgeItems(fridgeInventory)} itens). Visite o Mercadinho na Cidade ou pesque no lago!`}
+                  message={`Sua geladeira e despensa estão vazias (${getTotalFridgeItems(fridgeInventory)} itens). Visite o Mercadinho na Cidade, pesque no lago ou peça um Delivery na Geladeira!`}
                   onGoToCityGate={onGoToCityGate ? () => { onClose(); onGoToCityGate(); } : undefined}
                 />
               ) : (
@@ -589,14 +606,9 @@ export const InventoryModal: React.FC<InventoryModalProps> = ({
                                     <span>{hasStoveInHouse ? 'Preparar no Fogão' : 'Coloque um Fogão'}</span>
                                   </button>
                                 ) : (
-                                  <button
-                                    type="button"
-                                    disabled={!hasFridgeInHouse}
-                                    onClick={() => onServeFood(food.id)}
-                                    className="px-3 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 disabled:opacity-45 disabled:cursor-not-allowed text-white text-xs font-bold cursor-pointer"
-                                  >
-                                    {hasFridgeInHouse ? `Servir a ${petName}` : 'Requer Geladeira'}
-                                  </button>
+                                  <span className="text-[11px] font-semibold text-[#6C6054]">
+                                    🧊 Guardado na Geladeira
+                                  </span>
                                 )}
                               </div>
                             </div>

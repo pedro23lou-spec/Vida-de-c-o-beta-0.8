@@ -1,5 +1,5 @@
 import React from 'react';
-import { Clock, Refrigerator, Sparkles, Wrench, X } from 'lucide-react';
+import { Bike, Clock, Refrigerator, Sparkles, Wrench, X } from 'lucide-react';
 import type {
   FoodItemId,
   FridgeInventory,
@@ -7,6 +7,8 @@ import type {
   PlacedFurniture,
 } from '../types/game';
 import {
+  DELIVERY_ITEMS,
+  type DeliveryItemId,
   FOOD_ITEMS,
   getCurrentMealPeriod,
   getInstantRepairCost,
@@ -26,6 +28,7 @@ interface FridgeModalProps {
   hasToolkit?: boolean;
   onClose: () => void;
   onServeFood: (foodId: FoodItemId, fridgeId: string) => void;
+  onOrderDelivery: (deliveryId: DeliveryItemId, fridgeId: string) => void;
   onOpenStove?: () => void;
   onCallTechnician: (furnitureId: string) => void;
   onOpenRepairMinigame: (furnitureId: string) => void;
@@ -42,6 +45,7 @@ export const FridgeModal: React.FC<FridgeModalProps> = ({
   hasToolkit = false,
   onClose,
   onServeFood,
+  onOrderDelivery,
   onOpenStove,
   onCallTechnician,
   onOpenRepairMinigame,
@@ -70,6 +74,73 @@ export const FridgeModal: React.FC<FridgeModalProps> = ({
     if (aRec !== bRec) return aRec - bRec;
     return (inventory[b.id] || 0) - (inventory[a.id] || 0);
   });
+
+  const renderDeliverySection = () => (
+    <section className="bg-amber-50/70 border border-amber-300 rounded-2xl p-4 space-y-3">
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <div className="w-8 h-8 rounded-xl bg-amber-600 text-white flex items-center justify-center shrink-0">
+            <Bike className="w-4 h-4" />
+          </div>
+          <div>
+            <h3 className="font-display font-bold text-sm text-[#2B2520]">
+              🛵 Delivery na Hora
+            </h3>
+            <p className="text-[11px] text-[#5C5044]">
+              Pede comida direto sem ir à Cidade — custa mais caro e mata menos fome que a loja.
+            </p>
+          </div>
+        </div>
+        <span className="px-2.5 py-1 rounded-xl bg-white border border-amber-200 text-xs font-bold text-amber-900 tabular-nums shrink-0">
+          Seu saldo: {coins} 🪙
+        </span>
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+        {DELIVERY_ITEMS.map((item) => {
+          const canAfford = coins >= item.price;
+          const disabled = Boolean(fridge.isBroken) || !canAfford;
+          return (
+            <div
+              key={item.id}
+              className="bg-white border border-[#E5DDD0] rounded-2xl p-3 flex flex-col justify-between gap-2.5"
+            >
+              <div className="space-y-1">
+                <div className="flex items-start justify-between gap-1.5">
+                  <span className="text-2xl leading-none" aria-hidden="true">
+                    {item.emoji}
+                  </span>
+                  <span className="px-2 py-0.5 rounded-lg bg-amber-100 text-amber-950 text-[11px] font-bold tabular-nums shrink-0">
+                    {item.price} 🪙
+                  </span>
+                </div>
+                <h4 className="font-display font-bold text-xs text-[#2B2520] leading-tight">
+                  {item.name}
+                </h4>
+                <p className="text-[11px] font-semibold text-emerald-800">
+                  +{item.hungerGain} Fome · +{item.mentalGain} Diversão
+                </p>
+                <p className="text-[10.5px] text-[#6C6054] leading-snug">{item.description}</p>
+              </div>
+
+              <button
+                type="button"
+                disabled={disabled}
+                onClick={() => onOrderDelivery(item.id, fridge.id)}
+                className="w-full py-1.5 px-2.5 rounded-xl bg-amber-600 text-white text-xs font-bold hover:bg-amber-700 disabled:opacity-45 disabled:cursor-not-allowed transition-colors cursor-pointer tabular-nums"
+              >
+                {fridge.isBroken
+                  ? 'Geladeira quebrada'
+                  : !canAfford
+                    ? `Sem moedas (${item.price}🪙)`
+                    : `Pedir (${item.price}🪙)`}
+              </button>
+            </div>
+          );
+        })}
+      </div>
+    </section>
+  );
 
   return (
     <div
@@ -158,13 +229,13 @@ export const FridgeModal: React.FC<FridgeModalProps> = ({
                 : '(aceita comer sempre · +1 louça suja na Pia)'}
             </span>
             <span className="text-[11px] font-medium text-[#6C6054]">
-              🛒 Compras de mantimentos somente no Mercadinho (Cidade).
+              🛒 Loja na Cidade é mais barata · 🛵 Delivery sai mais caro e mata menos fome.
             </span>
           </div>
 
           <div className="bg-[#FAF5EB] border border-[#E5DDD0] rounded-xl px-3.5 py-2 text-[11px] text-[#5C5044] flex flex-wrap items-center gap-x-2.5 gap-y-1">
             <span className="font-bold text-[#2B2520]">Ingredientes p/ Fogão:</span>
-            <span>🥖 Ovos & Pão: <strong>x{pantry.eggs_bread}</strong></span>
+            <span>🥖 Ovos &amp; Pão: <strong>x{pantry.eggs_bread}</strong></span>
             <span>·</span>
             <span>🥕 Legumes Horta: <strong>x{pantry.garden_veggie}</strong></span>
             <span>·</span>
@@ -172,6 +243,8 @@ export const FridgeModal: React.FC<FridgeModalProps> = ({
             <span>·</span>
             <span>🧂 Kit Gourmet: <strong>x{pantry.gourmet_kit}</strong></span>
           </div>
+
+          {totalItems === 0 && renderDeliverySection()}
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             {sortedFoods.map((item) => {
@@ -258,6 +331,8 @@ export const FridgeModal: React.FC<FridgeModalProps> = ({
               );
             })}
           </div>
+
+          {totalItems > 0 && renderDeliverySection()}
         </div>
       </div>
     </div>

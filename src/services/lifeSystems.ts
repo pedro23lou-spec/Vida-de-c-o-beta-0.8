@@ -244,6 +244,75 @@ export const FOOD_CATALOG: Record<FoodItemId, FoodCatalogItem> = FOOD_ITEMS.redu
   {} as Record<FoodItemId, FoodCatalogItem>
 );
 
+export type DeliveryItemId = 'delivery_snack' | 'delivery_pizza' | 'delivery_marmita';
+
+export interface DeliveryCatalogItem {
+  id: DeliveryItemId;
+  name: string;
+  emoji: string;
+  price: number;
+  hungerGain: number;
+  healthGain: number;
+  energyGain: number;
+  mentalGain: number;
+  affinityGain: number;
+  bathroomUrgencyDelta: number;
+  description: string;
+}
+
+export const DELIVERY_ITEMS: DeliveryCatalogItem[] = [
+  {
+    id: 'delivery_snack',
+    name: 'Combo Lanche Express',
+    emoji: '🍔',
+    price: 38,
+    hungerGain: 24,
+    healthGain: -1,
+    energyGain: 3,
+    mentalGain: 5,
+    affinityGain: 1,
+    bathroomUrgencyDelta: 8,
+    description:
+      'Entrega imediata pela geladeira, porém mais cara e sustenta bem menos que um lanche normal.',
+  },
+  {
+    id: 'delivery_pizza',
+    name: 'Pizza de Caixa Express',
+    emoji: '🍕',
+    price: 46,
+    hungerGain: 30,
+    healthGain: -2,
+    energyGain: 4,
+    mentalGain: 7,
+    affinityGain: 2,
+    bathroomUrgencyDelta: 10,
+    description:
+      'Prática para emergências sem ir ao Mercadinho, mas pesa no bolso e mata menos fome.',
+  },
+  {
+    id: 'delivery_marmita',
+    name: 'Marmita Delivery',
+    emoji: '🥡',
+    price: 58,
+    hungerGain: 36,
+    healthGain: 1,
+    energyGain: 5,
+    mentalGain: 4,
+    affinityGain: 2,
+    bathroomUrgencyDelta: 11,
+    description:
+      'Refeição pronta por aplicativo: custa mais caro que a loja e rende menos que um Prato Feito.',
+  },
+];
+
+export const DELIVERY_CATALOG: Record<DeliveryItemId, DeliveryCatalogItem> = DELIVERY_ITEMS.reduce(
+  (acc, item) => {
+    acc[item.id] = item;
+    return acc;
+  },
+  {} as Record<DeliveryItemId, DeliveryCatalogItem>
+);
+
 export const DEFAULT_FRIDGE_INVENTORY: FridgeInventory = {
   coffee: 1,
   toast: 1,

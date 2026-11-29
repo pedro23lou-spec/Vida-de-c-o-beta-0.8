@@ -2500,6 +2500,8 @@ export interface PetScreenApproachLineOptions {
     | 'ingredient'
     | 'food_excess'
     | 'food_repeat'
+    | 'delivery_excess'
+    | 'delivery_stuffed'
     | 'luxury'
     | 'sequence';
   hygiene?: number;
@@ -2749,10 +2751,106 @@ export function buildScreenApproachEventLine(
     const isFoodPurchase =
       cat === 'food_excess' ||
       cat === 'food_repeat' ||
+      cat === 'delivery_excess' ||
+      cat === 'delivery_stuffed' ||
       cat === 'snack' ||
       cat === 'ingredient';
 
-    if (cat === 'food_repeat') {
+    if (cat === 'delivery_stuffed') {
+      pool.push(
+        {
+          id: 'delivery_stuffed_funny_1',
+          tone: 'funny',
+          text: `Socorro, não cabe mais ${item} na minha barriga (${Math.round(pet.hunger)}%)! Quer me transformar numa bola de delivery?!`,
+        },
+        {
+          id: 'delivery_stuffed_funny_2',
+          tone: 'funny',
+          text: `Para o entregador na porta! Já tô quase rolando pela sala de tanto ${item} por delivery!`,
+        },
+        {
+          id: 'delivery_stuffed_funny_3',
+          tone: 'funny',
+          text: `Se descer mais um pedaço de ${item} agora, eu não levanto mais do tapete hoje!`,
+        },
+        {
+          id: 'delivery_stuffed_serious_1',
+          tone: 'serious',
+          text: `Ei... já estou bem chei${gm.suffixAO} (${Math.round(pet.hunger)}%). Comer demais por delivery assim só gasta moedas à toa.`,
+        },
+        {
+          id: 'delivery_stuffed_serious_2',
+          tone: 'serious',
+          text: `Sem mais pedidos por agora: minha barriga já deu o limite com esse delivery de ${item}.`,
+        },
+        {
+          id: 'delivery_stuffed_grumpy_1',
+          tone: 'grumpy',
+          text: `Chega de me entupir de delivery!! Tô estufad${gm.suffixAO} até o pescoço e você ainda pedindo ${item}?!`,
+        },
+        {
+          id: 'delivery_stuffed_grumpy_2',
+          tone: 'grumpy',
+          text: `Já chega! Nem cabe mais uma migalha de ${item} aqui dentro — cancela esse aplicativo!`,
+        }
+      );
+
+      if (opts.adultMode) {
+        pool.push({
+          id: 'delivery_stuffed_18_funny',
+          tone: 'funny',
+          adult: true,
+          text: `Porra, vai me explodir de tanto delivery, chefe?! Já tô igual um botijão de gás aqui!`,
+        });
+      }
+    } else if (cat === 'delivery_excess') {
+      pool.push(
+        {
+          id: 'delivery_excess_funny_1',
+          tone: 'funny',
+          text: `Outro delivery (${count} seguidos)?! Daqui a pouco o motoboy já tem cópia da chave e divide o aluguel com a gente!`,
+        },
+        {
+          id: 'delivery_excess_funny_2',
+          tone: 'funny',
+          text: `${item} por aplicativo de novo?! Sai caro e mata menos fome que comida da loja — o entregador já virou nosso vizinho!`,
+        },
+        {
+          id: 'delivery_excess_funny_3',
+          tone: 'funny',
+          text: `Desse jeito a geladeira vai pedir demissão! Já foram ${count} pedidos de delivery e a carteira tá chorando!`,
+        },
+        {
+          id: 'delivery_excess_serious_1',
+          tone: 'serious',
+          text: `Olha o orçamento: pedir delivery com tanta frequência (${count}x) sai bem mais caro e sustenta menos do que ir ao Mercadinho.`,
+        },
+        {
+          id: 'delivery_excess_serious_2',
+          tone: 'serious',
+          text: `Que tal dar uma pausa no delivery? O Fogão e o Mercadinho rendem bem mais fome por muito menos moedas.`,
+        },
+        {
+          id: 'delivery_excess_grumpy_1',
+          tone: 'grumpy',
+          text: `Mais ${item} de delivery?! Tá pagando taxa de entrega pra passar meia fome enquanto tem cozinha em casa!`,
+        },
+        {
+          id: 'delivery_excess_grumpy_2',
+          tone: 'grumpy',
+          text: `Chega desse aplicativo hoje! Esse tanto de delivery tá levando nossas moedas embora num instante!`,
+        }
+      );
+
+      if (opts.adultMode) {
+        pool.push({
+          id: 'delivery_excess_18_grumpy',
+          tone: 'grumpy',
+          adult: true,
+          text: `Caralho, virou sócio do aplicativo de delivery agora?! Caro pra dedéu e não enche nem metade da barriga!`,
+        });
+      }
+    } else if (cat === 'food_repeat') {
       pool.push(
         {
           id: 'food_repeat_funny_1',
