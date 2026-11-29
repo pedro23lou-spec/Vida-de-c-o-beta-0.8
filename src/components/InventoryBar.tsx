@@ -243,6 +243,49 @@ export const InventoryBar: React.FC<InventoryBarProps> = ({
 
   const [confirmSellId, setConfirmSellId] = useState<string | null>(null);
   const selectedBarRef = useRef<HTMLDivElement>(null);
+  const actionMenuCooldownUntilRef = useRef<number>(0);
+  const sellConfirmCooldownUntilRef = useRef<number>(0);
+  const prevSelectedIdRef = useRef<string | null>(null);
+  const prevEditKeyRef = useRef<string | null>(null);
+
+  const OBJECT_MENU_COOLDOWN_MS = 750;
+  const currentSelectedId = selectedFurniture?.id ?? null;
+  if (currentSelectedId !== prevSelectedIdRef.current) {
+    prevSelectedIdRef.current = currentSelectedId;
+    if (currentSelectedId) {
+      actionMenuCooldownUntilRef.current = Date.now() + OBJECT_MENU_COOLDOWN_MS;
+    }
+  }
+
+  const currentEditKey = activeSeedToPlant
+    ? `seed:${activeSeedToPlant}`
+    : movingFurnitureId
+      ? `move:${movingFurnitureId}`
+      : placingType
+        ? `place:${placingType}`
+        : null;
+  if (currentEditKey !== prevEditKeyRef.current) {
+    prevEditKeyRef.current = currentEditKey;
+    if (currentEditKey) {
+      actionMenuCooldownUntilRef.current = Date.now() + OBJECT_MENU_COOLDOWN_MS;
+    }
+  }
+
+  const guardMenuAction = (fn: () => void) => () => {
+    if (Date.now() < actionMenuCooldownUntilRef.current) return;
+    fn();
+  };
+
+  const guardSellConfirmAction = (fn: () => void) => () => {
+    const now = Date.now();
+    if (
+      now < actionMenuCooldownUntilRef.current ||
+      now < sellConfirmCooldownUntilRef.current
+    ) {
+      return;
+    }
+    fn();
+  };
 
   useEffect(() => {
     setConfirmSellId(null);
@@ -284,14 +327,18 @@ export const InventoryBar: React.FC<InventoryBarProps> = ({
 
       {/* Contextual: Seed Planting Bar */}
       {activeSeedToPlant && (
-        <div className="pointer-events-auto relative z-20 max-w-[calc(100vw-16px)] flex items-center gap-2.5 bg-[#2B2520]/95 text-[#FAF7F2] px-3.5 py-2 rounded-xl text-xs font-medium shadow-md">
+        <div
+          onPointerDown={(e) => e.stopPropagation()}
+          onPointerUp={(e) => e.stopPropagation()}
+          className="pointer-events-auto relative z-20 max-w-[calc(100vw-16px)] flex items-center gap-2.5 bg-[#2B2520]/95 text-[#FAF7F2] px-3.5 py-2 rounded-xl text-xs font-medium shadow-md"
+        >
           <span className="truncate">
             Plantando <strong>{SEED_CATALOG[activeSeedToPlant].name}</strong> — clique em um
             canteiro no quintal
           </span>
           <button
             type="button"
-            onClick={onCancelPlacementOrSeed}
+            onClick={guardMenuAction(onCancelPlacementOrSeed)}
             className="inline-flex items-center gap-1 text-amber-300 hover:text-amber-200 cursor-pointer whitespace-nowrap shrink-0"
           >
             <X className="w-3.5 h-3.5" />
@@ -310,7 +357,11 @@ export const InventoryBar: React.FC<InventoryBarProps> = ({
           const yardOnly = editType ? isYardOnlyFurniture(editType) : false;
           const indoorOnly = editType ? isIndoorOnlyFurniture(editType) : false;
           return (
-            <div className="pointer-events-auto relative z-20 max-w-[calc(100vw-16px)] flex flex-wrap items-center justify-center gap-2 bg-[#2B2520]/95 text-[#FAF7F2] border border-white/10 px-3.5 py-2 rounded-2xl text-xs font-medium shadow-xl">
+            <div
+              onPointerDown={(e) => e.stopPropagation()}
+              onPointerUp={(e) => e.stopPropagation()}
+              className="pointer-events-auto relative z-20 max-w-[calc(100vw-16px)] flex flex-wrap items-center justify-center gap-2 bg-[#2B2520]/95 text-[#FAF7F2] border border-white/10 px-3.5 py-2 rounded-2xl text-xs font-medium shadow-xl"
+            >
               <div className="flex items-center gap-2">
                 <span className="font-semibold text-amber-200">{editName}</span>
                 <span aria-hidden="true" className="text-white/30">
@@ -331,7 +382,7 @@ export const InventoryBar: React.FC<InventoryBarProps> = ({
                 {onRotateEditing && (
                   <button
                     type="button"
-                    onClick={onRotateEditing}
+                    onClick={guardMenuAction(onRotateEditing)}
                     className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-amber-500/20 text-amber-200 border border-amber-400/35 hover:bg-amber-500/30 font-semibold transition-colors cursor-pointer whitespace-nowrap tabular-nums"
                   >
                     <RotateCw className="w-3.5 h-3.5" />
@@ -340,7 +391,7 @@ export const InventoryBar: React.FC<InventoryBarProps> = ({
                 )}
                 <button
                   type="button"
-                  onClick={onConfirmPlacement}
+                  onClick={guardMenuAction(onConfirmPlacement)}
                   className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-xl font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                     canConfirmEdit
                       ? 'bg-emerald-600 text-white hover:bg-emerald-500 shadow-xs'
@@ -351,7 +402,7 @@ export const InventoryBar: React.FC<InventoryBarProps> = ({
                 </button>
                 <button
                   type="button"
-                  onClick={onCancelPlacementOrSeed}
+                  onClick={guardMenuAction(onCancelPlacementOrSeed)}
                   className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-white/10 text-white hover:bg-white/20 font-semibold transition-colors cursor-pointer whitespace-nowrap"
                 >
                   ❌ Cancelar
@@ -375,6 +426,8 @@ export const InventoryBar: React.FC<InventoryBarProps> = ({
           return (
             <div
               ref={selectedBarRef}
+              onPointerDown={(e) => e.stopPropagation()}
+              onPointerUp={(e) => e.stopPropagation()}
               className="pointer-events-auto relative z-20 max-w-[calc(100vw-16px)] flex flex-wrap items-center justify-center gap-1.5 sm:gap-2 bg-[#FAF7F2]/96 backdrop-blur-md border border-[#DFD5C5] text-[#2B2520] px-3 py-2 rounded-2xl text-xs font-medium shadow-lg"
             >
               <span className="font-semibold">
@@ -389,14 +442,14 @@ export const InventoryBar: React.FC<InventoryBarProps> = ({
                   <button
                     type="button"
                     disabled={coins < getInstantRepairCost(hasToolkit)}
-                    onClick={() => onCallTechnician(selectedFurniture.id)}
+                    onClick={guardMenuAction(() => onCallTechnician(selectedFurniture.id))}
                     className="px-2.5 py-1 rounded-lg bg-rose-700 text-white hover:bg-rose-800 disabled:opacity-45 disabled:cursor-not-allowed transition-colors cursor-pointer whitespace-nowrap font-semibold tabular-nums"
                   >
                     {hasToolkit ? '🛠️' : '👷'} Consertar na Hora ({getInstantRepairCost(hasToolkit)}🪙)
                   </button>
                   <button
                     type="button"
-                    onClick={() => onOpenRepairMinigame(selectedFurniture.id)}
+                    onClick={guardMenuAction(() => onOpenRepairMinigame(selectedFurniture.id))}
                     className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-700 text-white hover:bg-emerald-800 transition-colors cursor-pointer whitespace-nowrap font-semibold"
                   >
                     <Wrench className="w-3.5 h-3.5" />
@@ -415,7 +468,7 @@ export const InventoryBar: React.FC<InventoryBarProps> = ({
                   </span>
                   <button
                     type="button"
-                    onClick={() => onOpenFridge(selectedFurniture.id)}
+                    onClick={guardMenuAction(() => onOpenFridge(selectedFurniture.id))}
                     className="px-2.5 py-1 rounded-lg bg-amber-600 text-white hover:bg-amber-700 transition-colors cursor-pointer whitespace-nowrap font-semibold"
                   >
                     🧊 Abrir Geladeira
@@ -426,7 +479,7 @@ export const InventoryBar: React.FC<InventoryBarProps> = ({
               {selectedFurniture.type === 'diary' && (
                 <button
                   type="button"
-                  onClick={() => onOpenDiary(selectedFurniture.id)}
+                  onClick={guardMenuAction(() => onOpenDiary(selectedFurniture.id))}
                   className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#7C2D49] text-white hover:bg-[#64223A] transition-colors cursor-pointer whitespace-nowrap font-semibold"
                 >
                   <span>Abrir Diário{hasUnreadDiary ? ' (Nova!)' : ''}</span>
@@ -443,14 +496,14 @@ export const InventoryBar: React.FC<InventoryBarProps> = ({
                 <>
                   <button
                     type="button"
-                    onClick={onOpenCollabPaint}
+                    onClick={guardMenuAction(onOpenCollabPaint)}
                     className="px-2.5 py-1 rounded-lg bg-amber-600 text-white hover:bg-amber-700 transition-colors cursor-pointer whitespace-nowrap font-semibold"
                   >
                     🎨 Desenhar Juntos (1 ⚡)
                   </button>
                   <button
                     type="button"
-                    onClick={onEncourageSoloPaint}
+                    onClick={guardMenuAction(onEncourageSoloPaint)}
                     className="px-2.5 py-1 rounded-lg bg-emerald-700 text-white hover:bg-emerald-800 transition-colors cursor-pointer whitespace-nowrap font-semibold"
                   >
                     🖌️ Incentivar a Pintar Sozinho (Sem custo ⚡)
@@ -462,7 +515,7 @@ export const InventoryBar: React.FC<InventoryBarProps> = ({
                 <button
                   type="button"
                   disabled={powerCutBlocked}
-                  onClick={() => onSuggestPcResearch(selectedFurniture.id)}
+                  onClick={guardMenuAction(() => onSuggestPcResearch(selectedFurniture.id))}
                   className="px-2.5 py-1 rounded-lg bg-sky-700 text-white hover:bg-sky-800 disabled:opacity-45 disabled:cursor-not-allowed transition-colors cursor-pointer whitespace-nowrap font-semibold"
                 >
                   {powerCutBlocked
@@ -475,7 +528,7 @@ export const InventoryBar: React.FC<InventoryBarProps> = ({
                 <button
                   type="button"
                   disabled={powerCutBlocked}
-                  onClick={() => onWatchTv(selectedFurniture.id)}
+                  onClick={guardMenuAction(() => onWatchTv(selectedFurniture.id))}
                   className="px-2.5 py-1 rounded-lg bg-indigo-700 text-white hover:bg-indigo-800 disabled:opacity-45 disabled:cursor-not-allowed transition-colors cursor-pointer whitespace-nowrap font-semibold"
                 >
                   {powerCutBlocked ? '🔌 Sem Luz/Água' : '📺 Assistir TV (3 Canais)'}
@@ -487,7 +540,7 @@ export const InventoryBar: React.FC<InventoryBarProps> = ({
                   {isSleeping && onWakeUpPet ? (
                     <button
                       type="button"
-                      onClick={onWakeUpPet}
+                      onClick={guardMenuAction(onWakeUpPet)}
                       className="px-2.5 py-1 rounded-lg bg-amber-600 text-white hover:bg-amber-700 transition-colors cursor-pointer whitespace-nowrap font-semibold"
                     >
                       ⏰ Acordar Agora
@@ -496,14 +549,14 @@ export const InventoryBar: React.FC<InventoryBarProps> = ({
                     <>
                       <button
                         type="button"
-                        onClick={() => onSleepOnBed(selectedFurniture.id, 'nap')}
+                        onClick={guardMenuAction(() => onSleepOnBed(selectedFurniture.id, 'nap'))}
                         className="px-2.5 py-1 rounded-lg bg-sky-700 text-white hover:bg-sky-800 transition-colors cursor-pointer whitespace-nowrap font-semibold"
                       >
                         💤 Cochilo Rápido (~30s)
                       </button>
                       <button
                         type="button"
-                        onClick={() => onSleepOnBed(selectedFurniture.id, 'deep')}
+                        onClick={guardMenuAction(() => onSleepOnBed(selectedFurniture.id, 'deep'))}
                         className="px-2.5 py-1 rounded-lg bg-indigo-700 text-white hover:bg-indigo-800 transition-colors cursor-pointer whitespace-nowrap font-semibold"
                       >
                         🛌 Dormir Profundo (Recarga Total)
@@ -519,7 +572,7 @@ export const InventoryBar: React.FC<InventoryBarProps> = ({
                 onSleepOnBed && (
                   <button
                     type="button"
-                    onClick={() => onSleepOnBed(selectedFurniture.id, 'nap')}
+                    onClick={guardMenuAction(() => onSleepOnBed(selectedFurniture.id, 'nap'))}
                     className="px-2.5 py-1 rounded-lg bg-sky-700 text-white hover:bg-sky-800 transition-colors cursor-pointer whitespace-nowrap font-semibold"
                   >
                     🛋️ Descansar
@@ -530,7 +583,7 @@ export const InventoryBar: React.FC<InventoryBarProps> = ({
                 <button
                   type="button"
                   disabled={indoorPotCooldownSec > 0}
-                  onClick={() => onWaterIndoorPot(selectedFurniture.id)}
+                  onClick={guardMenuAction(() => onWaterIndoorPot(selectedFurniture.id))}
                   className="px-2.5 py-1 rounded-lg bg-sky-600 text-white hover:bg-sky-700 disabled:bg-stone-300 disabled:text-stone-600 disabled:cursor-not-allowed transition-colors cursor-pointer whitespace-nowrap font-semibold tabular-nums"
                 >
                   {indoorPotCooldownSec > 0
@@ -547,7 +600,7 @@ export const InventoryBar: React.FC<InventoryBarProps> = ({
                   {phoneRinging && onAnswerPhone && (
                     <button
                       type="button"
-                      onClick={onAnswerPhone}
+                      onClick={guardMenuAction(onAnswerPhone)}
                       className="px-2.5 py-1 rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 transition-colors cursor-pointer whitespace-nowrap font-bold animate-pulse"
                     >
                       📞 Atender Ligação
@@ -559,7 +612,7 @@ export const InventoryBar: React.FC<InventoryBarProps> = ({
               {selectedFurniture.type === 'ball' && !isBroken && (
                 <button
                   type="button"
-                  onClick={onOpenPenaltyGame}
+                  onClick={guardMenuAction(onOpenPenaltyGame)}
                   className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-lime-700 text-white hover:bg-lime-800 transition-colors cursor-pointer whitespace-nowrap"
                 >
                   <CircleDot className="w-3.5 h-3.5" />
@@ -570,7 +623,7 @@ export const InventoryBar: React.FC<InventoryBarProps> = ({
               {selectedFurniture.type === 'fishing_rod' && !isBroken && (
                 <button
                   type="button"
-                  onClick={() => onOpenFishingGame(selectedFurniture.id)}
+                  onClick={guardMenuAction(() => onOpenFishingGame(selectedFurniture.id))}
                   className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-sky-700 text-white hover:bg-sky-800 transition-colors cursor-pointer whitespace-nowrap font-semibold"
                 >
                   <span aria-hidden="true">🎣</span>
@@ -581,7 +634,7 @@ export const InventoryBar: React.FC<InventoryBarProps> = ({
               {selectedFurniture.type === 'basketball_hoop' && !isBroken && (
                 <button
                   type="button"
-                  onClick={() => onOpenBasketballGame(selectedFurniture.id)}
+                  onClick={guardMenuAction(() => onOpenBasketballGame(selectedFurniture.id))}
                   className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-orange-600 text-white hover:bg-orange-700 transition-colors cursor-pointer whitespace-nowrap font-semibold"
                 >
                   <span aria-hidden="true">🏀</span>
@@ -593,7 +646,7 @@ export const InventoryBar: React.FC<InventoryBarProps> = ({
                 <button
                   type="button"
                   disabled={powerCutBlocked}
-                  onClick={() => onOpenFlappyGame(selectedFurniture.id)}
+                  onClick={guardMenuAction(() => onOpenFlappyGame(selectedFurniture.id))}
                   className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-700 text-white hover:bg-indigo-800 disabled:opacity-45 disabled:cursor-not-allowed transition-colors cursor-pointer whitespace-nowrap font-semibold"
                 >
                   <span aria-hidden="true">{powerCutBlocked ? '🔌' : '🕹️'}</span>
@@ -606,7 +659,7 @@ export const InventoryBar: React.FC<InventoryBarProps> = ({
                   {onPlayInstrumentSolo && (
                     <button
                       type="button"
-                      onClick={() => onPlayInstrumentSolo(selectedFurniture.id)}
+                      onClick={guardMenuAction(() => onPlayInstrumentSolo(selectedFurniture.id))}
                       className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-600 text-white hover:bg-amber-700 transition-colors cursor-pointer whitespace-nowrap font-semibold"
                     >
                       <span aria-hidden="true">🎵</span>
@@ -615,11 +668,11 @@ export const InventoryBar: React.FC<InventoryBarProps> = ({
                   )}
                   <button
                     type="button"
-                    onClick={() =>
+                    onClick={guardMenuAction(() =>
                       onOpenInstrumentRhythm
                         ? onOpenInstrumentRhythm(selectedFurniture.id)
                         : onOpenSimonGame(selectedFurniture.id)
-                    }
+                    )}
                     className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-violet-700 text-white hover:bg-violet-800 transition-colors cursor-pointer whitespace-nowrap font-semibold"
                   >
                     <span aria-hidden="true">🎮</span>
@@ -631,7 +684,7 @@ export const InventoryBar: React.FC<InventoryBarProps> = ({
               {isBookshelfFurniture(selectedFurniture.type) && !isBroken && onOpenBookshelf && (
                 <button
                   type="button"
-                  onClick={() => onOpenBookshelf(selectedFurniture.id)}
+                  onClick={guardMenuAction(() => onOpenBookshelf(selectedFurniture.id))}
                   className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-700 text-white hover:bg-amber-800 transition-colors cursor-pointer whitespace-nowrap font-semibold"
                 >
                   <span aria-hidden="true">📚</span>
@@ -643,7 +696,7 @@ export const InventoryBar: React.FC<InventoryBarProps> = ({
                 <button
                   type="button"
                   disabled={powerCutBlocked}
-                  onClick={() => onSendToBath(selectedFurniture.id)}
+                  onClick={guardMenuAction(() => onSendToBath(selectedFurniture.id))}
                   className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-sky-600 text-white hover:bg-sky-700 disabled:opacity-45 disabled:cursor-not-allowed transition-colors cursor-pointer whitespace-nowrap font-semibold"
                 >
                   <span aria-hidden="true">{powerCutBlocked ? '🔌' : '🛁'}</span>
@@ -655,7 +708,7 @@ export const InventoryBar: React.FC<InventoryBarProps> = ({
                 <button
                   type="button"
                   disabled={powerCutBlocked}
-                  onClick={() => onUseToilet(selectedFurniture.id)}
+                  onClick={guardMenuAction(() => onUseToilet(selectedFurniture.id))}
                   className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-sky-700 text-white hover:bg-sky-800 disabled:opacity-45 disabled:cursor-not-allowed transition-colors cursor-pointer whitespace-nowrap font-semibold"
                 >
                   <span aria-hidden="true">{powerCutBlocked ? '🔌' : '🚽'}</span>
@@ -671,7 +724,7 @@ export const InventoryBar: React.FC<InventoryBarProps> = ({
                 <button
                   type="button"
                   disabled={powerCutBlocked}
-                  onClick={() => onOpenCooking(selectedFurniture.id)}
+                  onClick={guardMenuAction(() => onOpenCooking(selectedFurniture.id))}
                   className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-orange-600 text-white hover:bg-orange-700 disabled:opacity-45 disabled:cursor-not-allowed transition-colors cursor-pointer whitespace-nowrap font-semibold"
                 >
                   <span aria-hidden="true">{powerCutBlocked ? '🔌' : '🍳'}</span>
@@ -683,7 +736,7 @@ export const InventoryBar: React.FC<InventoryBarProps> = ({
                 <>
                   <button
                     type="button"
-                    onClick={() => onWashHands(selectedFurniture.id)}
+                    onClick={guardMenuAction(() => onWashHands(selectedFurniture.id))}
                     className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-sky-600 text-white hover:bg-sky-700 transition-colors cursor-pointer whitespace-nowrap font-semibold"
                   >
                     <span aria-hidden="true">🧼</span>
@@ -692,7 +745,7 @@ export const InventoryBar: React.FC<InventoryBarProps> = ({
                   {dirtyDishes > 0 && (
                     <button
                       type="button"
-                      onClick={() => onWashDishes(selectedFurniture.id)}
+                      onClick={guardMenuAction(() => onWashDishes(selectedFurniture.id))}
                       className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-600 text-white hover:bg-amber-700 transition-colors cursor-pointer whitespace-nowrap font-semibold tabular-nums"
                     >
                       <span aria-hidden="true">🍽️</span>
@@ -704,7 +757,7 @@ export const InventoryBar: React.FC<InventoryBarProps> = ({
 
               <button
                 type="button"
-                onClick={() => onStartMoveFurniture(selectedFurniture.id)}
+                onClick={guardMenuAction(() => onStartMoveFurniture(selectedFurniture.id))}
                 className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#EFE8DC] text-[#2B2520] hover:bg-[#E2D8C8] transition-colors cursor-pointer whitespace-nowrap"
               >
                 <Move className="w-3.5 h-3.5" />
@@ -714,7 +767,7 @@ export const InventoryBar: React.FC<InventoryBarProps> = ({
               {onRotateFurniture && (
                 <button
                   type="button"
-                  onClick={() => onRotateFurniture(selectedFurniture.id)}
+                  onClick={guardMenuAction(() => onRotateFurniture(selectedFurniture.id))}
                   className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#EFE8DC] text-[#2B2520] hover:bg-[#E2D8C8] transition-colors cursor-pointer whitespace-nowrap font-semibold"
                 >
                   <RotateCw className="w-3.5 h-3.5" />
@@ -727,10 +780,10 @@ export const InventoryBar: React.FC<InventoryBarProps> = ({
                   <div className="inline-flex items-center gap-1">
                     <button
                       type="button"
-                      onClick={() => {
+                      onClick={guardSellConfirmAction(() => {
                         setConfirmSellId(null);
                         onSellFurniture(selectedFurniture.id);
-                      }}
+                      })}
                       className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-600 text-white hover:bg-rose-700 transition-colors cursor-pointer whitespace-nowrap font-bold shadow-xs"
                     >
                       <span aria-hidden="true">🧹</span>
@@ -740,7 +793,7 @@ export const InventoryBar: React.FC<InventoryBarProps> = ({
                     </button>
                     <button
                       type="button"
-                      onClick={() => setConfirmSellId(null)}
+                      onClick={guardSellConfirmAction(() => setConfirmSellId(null))}
                       className="px-2 py-1 rounded-lg bg-white border border-[#DFD5C5] text-[#5C5044] hover:bg-[#EFE8DC] transition-colors cursor-pointer font-semibold"
                     >
                       Cancelar
@@ -749,7 +802,10 @@ export const InventoryBar: React.FC<InventoryBarProps> = ({
                 ) : (
                   <button
                     type="button"
-                    onClick={() => setConfirmSellId(selectedFurniture.id)}
+                    onClick={guardMenuAction(() => {
+                      sellConfirmCooldownUntilRef.current = Date.now() + OBJECT_MENU_COOLDOWN_MS;
+                      setConfirmSellId(selectedFurniture.id);
+                    })}
                     className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-stone-100 text-stone-800 border border-stone-300 hover:bg-stone-200 transition-colors cursor-pointer whitespace-nowrap font-semibold"
                   >
                     <span aria-hidden="true">🧹</span>
@@ -760,10 +816,10 @@ export const InventoryBar: React.FC<InventoryBarProps> = ({
                 <div className="inline-flex items-center gap-1">
                   <button
                     type="button"
-                    onClick={() => {
+                    onClick={guardSellConfirmAction(() => {
                       setConfirmSellId(null);
                       onSellFurniture(selectedFurniture.id);
-                    }}
+                    })}
                     className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-600 text-white hover:bg-rose-700 transition-colors cursor-pointer whitespace-nowrap font-bold tabular-nums shadow-xs"
                   >
                     <span aria-hidden="true">💰</span>
@@ -774,7 +830,7 @@ export const InventoryBar: React.FC<InventoryBarProps> = ({
                   </button>
                   <button
                     type="button"
-                    onClick={() => setConfirmSellId(null)}
+                    onClick={guardSellConfirmAction(() => setConfirmSellId(null))}
                     className="px-2 py-1 rounded-lg bg-white border border-[#DFD5C5] text-[#5C5044] hover:bg-[#EFE8DC] transition-colors cursor-pointer font-semibold"
                   >
                     Cancelar
@@ -783,7 +839,10 @@ export const InventoryBar: React.FC<InventoryBarProps> = ({
               ) : (
                 <button
                   type="button"
-                  onClick={() => setConfirmSellId(selectedFurniture.id)}
+                  onClick={guardMenuAction(() => {
+                    sellConfirmCooldownUntilRef.current = Date.now() + OBJECT_MENU_COOLDOWN_MS;
+                    setConfirmSellId(selectedFurniture.id);
+                  })}
                   className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-50 text-amber-900 border border-amber-200 hover:bg-amber-100 transition-colors cursor-pointer whitespace-nowrap font-semibold tabular-nums"
                 >
                   <span aria-hidden="true">💰</span>
@@ -793,7 +852,7 @@ export const InventoryBar: React.FC<InventoryBarProps> = ({
 
               <button
                 type="button"
-                onClick={onClearSelection}
+                onClick={guardMenuAction(onClearSelection)}
                 aria-label="Fechar seleção"
                 className="p-1 text-[#7A6E61] hover:text-[#2B2520] cursor-pointer"
               >
