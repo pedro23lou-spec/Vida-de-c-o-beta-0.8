@@ -1268,21 +1268,55 @@ function loadStoredMailbox(petName: string): MailboxState {
     const letters: MailboxLetter[] = parsed.letters
       .filter((l): l is MailboxLetter => Boolean(l && typeof l === 'object' && typeof l.id === 'string'))
       .slice(0, 10)
-      .map((l) => ({
-        id: l.id,
-        category:
-          l.category === 'invitation' || l.category === 'gift' || l.category === 'coupon'
-            ? l.category
-            : 'neighborhood',
-        sender: typeof l.sender === 'string' && l.sender ? l.sender : 'Vizinhança',
-        title: typeof l.title === 'string' && l.title ? l.title : 'Cartinha do bairro',
-        body: typeof l.body === 'string' ? l.body : '',
-        createdAt: typeof l.createdAt === 'number' && Number.isFinite(l.createdAt) ? l.createdAt : Date.now(),
-        read: Boolean(l.read),
-        claimed: Boolean(l.claimed),
-        reward: l.reward && typeof l.reward === 'object' ? l.reward : undefined,
-        inviteHint: typeof l.inviteHint === 'string' ? l.inviteHint : undefined,
-      }));
+      .map((l) => {
+        const rawReward =
+          l.reward && typeof l.reward === 'object'
+            ? (l.reward as MailboxLetter['reward'] & { coins?: number })
+            : undefined;
+        let sanitizedReward: MailboxLetter['reward'] | undefined;
+        if (rawReward) {
+          const { coins: legacyCoins, ...rest } = rawReward;
+          const hasNonCoinReward = Boolean(
+            rest.foodId ||
+              rest.ingredientId ||
+              rest.furnitureType ||
+              (rest.seeds && Object.values(rest.seeds).some((q) => (q ?? 0) > 0)) ||
+              (rest.happinessPoints ?? 0) > 0 ||
+              (rest.affinity ?? 0) > 0
+          );
+          if (hasNonCoinReward) {
+            sanitizedReward = rest;
+          } else if ((legacyCoins ?? 0) > 0 && !l.claimed) {
+            sanitizedReward = { foodId: 'toast', foodQty: 1, seeds: { carrot: 2 } };
+          }
+        }
+        const safeBody =
+          typeof l.body === 'string'
+            ? l.body
+                .replace(/e uns trocadinhos\s*/gi, 'e um mimo especial ')
+                .replace(/essas moedinhas extras e /gi, 'esse carinho e ')
+            : '';
+        const safeHint =
+          typeof l.inviteHint === 'string'
+            ? l.inviteHint.replace(/moedinhas e /gi, 'um Pão na Chapa e ')
+            : undefined;
+
+        return {
+          id: l.id,
+          category:
+            l.category === 'invitation' || l.category === 'gift' || l.category === 'coupon'
+              ? l.category
+              : 'neighborhood',
+          sender: typeof l.sender === 'string' && l.sender ? l.sender : 'Vizinhança',
+          title: typeof l.title === 'string' && l.title ? l.title : 'Cartinha do bairro',
+          body: safeBody,
+          createdAt: typeof l.createdAt === 'number' && Number.isFinite(l.createdAt) ? l.createdAt : Date.now(),
+          read: Boolean(l.read),
+          claimed: sanitizedReward ? Boolean(l.claimed) : true,
+          reward: sanitizedReward,
+          inviteHint: safeHint,
+        };
+      });
     return {
       letters,
       lastLetterAt:
@@ -9140,15 +9174,6 @@ export default function App() {
       const pet = petRef.current;
       const summaryTags: string[] = [];
 
-      if (reward.coins && reward.coins > 0) {
-        setCoins((c) => {
-          const next = c + reward.coins!;
-          coinsRef.current = next;
-          return next;
-        });
-        summaryTags.push(`+${reward.coins}🪙`);
-      }
-
       if (reward.happinessPoints && reward.happinessPoints > 0) {
         pet.happinessPoints = Number(
           ((pet.happinessPoints ?? 0) + reward.happinessPoints).toFixed(4)
@@ -9178,6 +9203,30 @@ export default function App() {
         summaryTags.push(`+${qty}x ${foodMeta?.emoji ?? '🍽️'} ${foodMeta?.name ?? 'Lanche'}`);
       }
 
+      if (reward.ingredientId && (reward.ingredientQty ?? 1) > 0) {
+        const qty = reward.ingredientQty ?? 1;
+        const nextPantry: PantryInventory = {
+          ...pantryRef.current,
+          [reward.ingredientId]: (pantryRef.current[reward.ingredientId] || 0) + qty,
+        };
+        pantryRef.current = nextPantry;
+        setPantry(nextPantry);
+        const ingMeta = INGREDIENT_CATALOG[reward.ingredientId];
+        summaryTags.push(`+${qty}x ${ingMeta?.emoji ?? '🧺'} ${ingMeta?.name ?? 'Ingrediente'}`);
+      }
+
+      if (reward.furnitureType && (reward.furnitureQty ?? 1) > 0) {
+        const qty = reward.furnitureQty ?? 1;
+        const nextInv: OwnedFurnitureInventory = {
+          ...ownedFurnitureInventoryRef.current,
+          [reward.furnitureType]: (ownedFurnitureInventoryRef.current[reward.furnitureType] ?? 0) + qty,
+        };
+        ownedFurnitureInventoryRef.current = nextInv;
+        setOwnedFurnitureInventory(nextInv);
+        const furnMeta = FURNITURE_CATALOG[reward.furnitureType];
+        summaryTags.push(`+${qty}x 🎁 ${furnMeta?.shortName ?? furnMeta?.name ?? 'Item'}`);
+      }
+
       if (reward.seeds) {
         const nextSeedInv: Record<SeedType, number> = { ...seedInventoryRef.current };
         let addedSeeds = 0;
@@ -9194,7 +9243,7 @@ export default function App() {
         }
       }
 
-      soundFx.playCoin();
+      soundFx.playPlace();
       addFloatingNotice(
         pet.x,
         pet.y - 34,

@@ -1049,8 +1049,8 @@ const MAILBOX_LETTER_TEMPLATES: MailboxTemplate[] = [
     sender: 'Vizinha Dona Clara',
     buildTitle: () => 'Mimo da horta da vizinha 🌱',
     buildBody: (petName) =>
-      `Oi vizinho! Vi ${petName} passeando pelo quintal hoje e separei umas sementinhas extras e uns trocadinhos para a sua horta ficar ainda mais bonita.`,
-    reward: { coins: 3, seeds: { tomato: 2, sunflower: 1 } },
+      `Oi vizinho! Vi ${petName} passeando pelo quintal hoje e separei umas sementinhas extras e uma florzinha para deixar o seu jardim ainda mais bonito.`,
+    reward: { seeds: { tomato: 2, sunflower: 1 }, furnitureType: 'wildflower', furnitureQty: 1 },
   },
   {
     key: 'park_invite',
@@ -1058,9 +1058,9 @@ const MAILBOX_LETTER_TEMPLATES: MailboxTemplate[] = [
     sender: 'Clube do Parque Verde',
     buildTitle: (petName) => `Convite: Tarde no Parque para ${petName} 🌳`,
     buildBody: (petName) =>
-      `Os moradores do bairro estão elogiando as trilhas do Parque esta semana! Que tal levar ${petName} pelo portão para caminhar na trilha e contemplar o lago?`,
+      `Os moradores do bairro estão elogiando as trilhas do Parque esta semana! Que tal levar ${petName} pelo portão para caminhar na trilha? Separamos um lanche caprichado na geladeira para o passeio!`,
     inviteHint: 'Vá pelo portão do quintal até a Cidade e entre no Parque.',
-    reward: { happinessPoints: 14, affinity: 2 },
+    reward: { foodId: 'snack', foodQty: 1 },
   },
   {
     key: 'bakery_coupon',
@@ -1068,8 +1068,8 @@ const MAILBOX_LETTER_TEMPLATES: MailboxTemplate[] = [
     sender: 'Padaria & Café da Vila',
     buildTitle: () => 'Cupom Vale-Lanche da Padaria 🍰',
     buildBody: (petName) =>
-      `Cupom especial de cliente amigo! Resgate abaixo uma fatia de bolo fresquinha na geladeira e um mimo simbólico para alegrar ${petName}.`,
-    reward: { foodId: 'cake', foodQty: 1, coins: 4 },
+      `Cupom especial de cliente amigo! Resgate abaixo uma fatia de bolo fresquinha na geladeira e pão com ovos extras na despensa para alegrar ${petName}.`,
+    reward: { foodId: 'cake', foodQty: 1, ingredientId: 'eggs_bread', ingredientQty: 1 },
   },
   {
     key: 'postman_note',
@@ -1078,9 +1078,9 @@ const MAILBOX_LETTER_TEMPLATES: MailboxTemplate[] = [
     buildTitle: () => 'Recado do Carteiro Bento 📮',
     buildBody: (petName, houseTier) =>
       houseTier >= 2
-        ? `Cada vez que passo por aqui a casa está mais bonita! ${petName} sempre me recebe na janela. Deixei um pequeno mimo de bom vizinho pra vocês.`
-        : `Passando para desejar uma ótima semana no Cantinho! ${petName} parece super esperto. Segue um pequeno brinde do bairro.`,
-    reward: { coins: 4, happinessPoints: 12 },
+        ? `Cada vez que passo por aqui a casa está mais bonita! ${petName} sempre me recebe na janela. Deixei um vaso de planta na sua mochila para decorar o cantinho.`
+        : `Passando para desejar uma ótima semana no Cantinho! ${petName} parece super esperto. Segue um vaso de planta como brinde do bairro para enfeitar a casa.`,
+    reward: { furnitureType: 'indoor_pot', furnitureQty: 1 },
   },
   {
     key: 'market_coupon',
@@ -1088,8 +1088,8 @@ const MAILBOX_LETTER_TEMPLATES: MailboxTemplate[] = [
     sender: 'Empório Central do Bairro',
     buildTitle: () => 'Vale-Mimo de Fidelidade 🏷️',
     buildBody: (petName) =>
-      `Preparamos um vale de cliente amigo! Aproveite essas moedinhas extras e um incentivo de felicidade para mimar ${petName} no cantinho.`,
-    reward: { coins: 5, happinessPoints: 10 },
+      `Preparamos um vale de cliente amigo! Resgate abaixo uma Sopa Caseira na geladeira e temperos extras para a despensa para mimar ${petName} no cantinho.`,
+    reward: { foodId: 'soup', foodQty: 1, ingredientId: 'seasoning_noodles', ingredientQty: 1 },
   },
   {
     key: 'lake_invite',
@@ -1097,9 +1097,9 @@ const MAILBOX_LETTER_TEMPLATES: MailboxTemplate[] = [
     sender: 'Associação dos Pescadores',
     buildTitle: () => 'Convite: Brisa do Lago & Pescaria 🎣',
     buildBody: (petName) =>
-      `As águas do lago estão calminhas hoje! Se tiver uma vara de pesca ou quiser só refrescar, ${petName} vai adorar dar um pulo no lago.`,
+      `As águas do lago estão calminhas hoje! Se tiver uma vara de pesca ou quiser só refrescar, ${petName} vai adorar dar um pulo no lago. Mandamos um café quentinho e um arbusto para a beira do quintal!`,
     inviteHint: 'Clique no lago do quintal ou na vara de pesca para se divertir.',
-    reward: { foodId: 'coffee', foodQty: 1, happinessPoints: 12 },
+    reward: { foodId: 'coffee', foodQty: 1, furnitureType: 'bush', furnitureQty: 1 },
   },
   {
     key: 'art_invite',
@@ -1107,9 +1107,9 @@ const MAILBOX_LETTER_TEMPLATES: MailboxTemplate[] = [
     sender: 'Ateliê Comunitário',
     buildTitle: (petName) => `Inspiração para ${petName} 🎨`,
     buildBody: (petName) =>
-      `Adoramos saber que há artistas por perto! Mandamos um incentivo criativo e frutinhas frescas para despertar novas ideias em ${petName}.`,
+      `Adoramos saber que há artistas por perto! Mandamos frutinhas frescas e sementes de girassol para despertar novas ideias em ${petName}.`,
     inviteHint: 'Incentive uma pintura no Cavalete ou toque violão juntos.',
-    reward: { foodId: 'fruits', foodQty: 1, happinessPoints: 15 },
+    reward: { foodId: 'fruits', foodQty: 1, seeds: { sunflower: 2 } },
   },
 ];
 
@@ -1123,15 +1123,16 @@ export function createInitialMailboxState(
     category: 'neighborhood',
     sender: 'Vizinha Dona Clara',
     title: `Boas-vindas ao bairro, ${safeName}! 🏡`,
-    body: `Seja muito bem-vindo ao nosso cantinho! Sempre que precisar, passe no Parque ou dê uma olhada no Correio: mandamos cartinhas, convites e mimos por aqui.`,
+    body: `Seja muito bem-vindo ao nosso cantinho! Sempre que precisar, passe no Parque ou dê uma olhada no Correio: mandamos cartinhas, convites e mimos em itens para ajudar no dia a dia.`,
     createdAt: nowMs,
     read: false,
     claimed: false,
     reward: {
-      coins: 5,
+      foodId: 'toast',
+      foodQty: 1,
       seeds: { carrot: 2 },
     },
-    inviteHint: 'Resgate o mimo abaixo para ganhar moedinhas e sementes para a horta!',
+    inviteHint: 'Resgate o mimo abaixo para receber um Pão na Chapa e sementes de cenoura para a horta!',
   };
   return {
     letters: [welcomeLetter],

@@ -313,11 +313,14 @@ export interface HouseBillState {
 export type MailboxLetterCategory = 'neighborhood' | 'invitation' | 'gift' | 'coupon';
 
 export interface MailboxLetterReward {
-  coins?: number;
   happinessPoints?: number;
   affinity?: number;
   foodId?: FoodItemId;
   foodQty?: number;
+  ingredientId?: IngredientId;
+  ingredientQty?: number;
+  furnitureType?: FurnitureType;
+  furnitureQty?: number;
   seeds?: Partial<Record<SeedType, number>>;
 }
 

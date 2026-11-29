@@ -12,14 +12,22 @@ import {
   X,
   Zap,
 } from 'lucide-react';
-import type { HouseBillState, MailboxLetter, MailboxState, SeedType } from '../types/game';
+import type {
+  FurnitureType,
+  HouseBillState,
+  IngredientId,
+  MailboxLetter,
+  MailboxState,
+  SeedType,
+} from '../types/game';
 import {
   BILL_CYCLE_MS,
   FOOD_CATALOG,
   formatRemainingDuration,
   isBillDueSoon,
 } from '../services/lifeSystems';
-import { SEED_CATALOG } from '../world/mapData';
+import { INGREDIENT_CATALOG } from '../services/skillsAndCrafting';
+import { FURNITURE_CATALOG, SEED_CATALOG } from '../world/mapData';
 
 interface MailboxModalProps {
   isOpen: boolean;
@@ -62,14 +70,17 @@ const CATEGORY_META: Record<
 function formatRewardLabels(reward?: MailboxLetter['reward']): string[] {
   if (!reward) return [];
   const tags: string[] = [];
-  if (reward.coins && reward.coins > 0) tags.push(`+${reward.coins} 🪙`);
-  if (reward.happinessPoints && reward.happinessPoints > 0) {
-    tags.push(`+${reward.happinessPoints} Felicidade`);
-  }
-  if (reward.affinity && reward.affinity > 0) tags.push(`+${reward.affinity} Afinidade`);
   if (reward.foodId && (reward.foodQty ?? 1) > 0) {
     const food = FOOD_CATALOG[reward.foodId];
     tags.push(`+${reward.foodQty ?? 1}x ${food?.emoji ?? '🍽️'} ${food?.name ?? 'Lanche'}`);
+  }
+  if (reward.ingredientId && (reward.ingredientQty ?? 1) > 0) {
+    const ing = INGREDIENT_CATALOG[reward.ingredientId as IngredientId];
+    tags.push(`+${reward.ingredientQty ?? 1}x ${ing?.emoji ?? '🧺'} ${ing?.name ?? 'Ingrediente'}`);
+  }
+  if (reward.furnitureType && (reward.furnitureQty ?? 1) > 0) {
+    const furn = FURNITURE_CATALOG[reward.furnitureType as FurnitureType];
+    tags.push(`+${reward.furnitureQty ?? 1}x 🎁 ${furn?.shortName ?? furn?.name ?? 'Item'}`);
   }
   if (reward.seeds) {
     for (const [seedKey, qty] of Object.entries(reward.seeds) as Array<[SeedType, number]>) {
@@ -79,6 +90,10 @@ function formatRewardLabels(reward?: MailboxLetter['reward']): string[] {
       }
     }
   }
+  if (reward.happinessPoints && reward.happinessPoints > 0) {
+    tags.push(`+${reward.happinessPoints} Felicidade`);
+  }
+  if (reward.affinity && reward.affinity > 0) tags.push(`+${reward.affinity} Afinidade`);
   return tags;
 }
 
